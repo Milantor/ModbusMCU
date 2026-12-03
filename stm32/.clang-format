@@ -1,0 +1,18 @@
+# Code style from AGENT_RULES.md §3, expressed so that it is checked by a tool
+# instead of by eye. Apply with: clang-format -i <files>.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 100
+AccessModifierOffset: -4
+BreakBeforeBraces: Attach
+PointerAlignment: Left
+AllowShortFunctionsOnASingleLine: Inline
+# Case labels are indented inside the switch: a four-bit field table in the GPIO
+# driver reads better as a block than flush against the switch keyword.
+IndentCaseLabels: true
+# Compact switch tables are a deliberate choice in the GPIO driver: one line per
+# pin mode reads like the CRL/CRH reference table, and expanding them doubles
+# the file without adding information.
+AllowShortCaseLabelsOnASingleLine: true
+SortIncludes: CaseSensitive
+NamespaceIndentation: None

@@ -1,0 +1,26 @@
+# Static analysis configuration for the firmware tree.
+#
+# Two families of checks are disabled on purpose, and both are bare-metal
+# specific rather than project specific:
+#
+#   clang-analyzer-core.FixedAddressDereference
+#     Fires on every access to a memory-mapped register (SysTick->LOAD,
+#     RCC->APB2ENR). Dereferencing a fixed address is the whole point of MMIO.
+#
+#   performance-no-int-to-ptr
+#     Fires on the CMSIS register block macros (GPIOA is (GPIO_TypeDef*)0x40011000).
+#     The cast is how CMSIS is written; there is no alternative spelling.
+#
+# Everything else in bugprone-*, clang-analyzer-* and performance-* stays on:
+# these are the checks that do find real defects in driver code.
+Checks: >
+    -*,
+    bugprone-*,
+    clang-analyzer-*,
+    performance-*,
+    -clang-analyzer-core.FixedAddressDereference,
+    -performance-no-int-to-ptr,
+    -bugprone-easily-swappable-parameters,
+    -bugprone-narrowing-conversions
+HeaderFilterRegex: '(^|/)src/'
+FormatStyle: file

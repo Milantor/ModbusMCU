@@ -1,0 +1,44 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "cmake: configure (clang)",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "-S", ".", "-B", "build", "-G", "Ninja",
+                "-DCMAKE_MAKE_PROGRAM=${env:HOME}/.platformio/packages/tool-ninja/ninja",
+                "-DCMAKE_TOOLCHAIN_FILE=${workspaceFolder}/cmake/arm-clang.cmake"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "cmake: build (clang)",
+            "type": "shell",
+            "command": "cmake",
+            "args": ["--build", "build"],
+            "dependsOn": "cmake: configure (clang)",
+            "group": { "kind": "build", "isDefault": true },
+            "problemMatcher": ["$gcc"]
+        },
+        {
+            "label": "cmake: configure (gcc)",
+            "type": "shell",
+            "command": "cmake",
+            "args": [
+                "-S", ".", "-B", "build-gcc", "-G", "Ninja",
+                "-DCMAKE_MAKE_PROGRAM=${env:HOME}/.platformio/packages/tool-ninja/ninja",
+                "-DCMAKE_TOOLCHAIN_FILE=${workspaceFolder}/cmake/arm-gcc.cmake"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "cmake: build (gcc)",
+            "type": "shell",
+            "command": "cmake",
+            "args": ["--build", "build-gcc"],
+            "dependsOn": "cmake: configure (gcc)",
+            "problemMatcher": ["$gcc"]
+        }
+    ]
+}

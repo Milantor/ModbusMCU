@@ -1,0 +1,23 @@
+{
+    // The Microsoft IntelliSense engine is disabled on purpose: it builds
+    // includePath from platformio.ini and does not see the newlib and libstdc++
+    // paths that the compiler receives through -isystem in the CMake toolchain
+    // file. The result is false errors such as "std::uint32_t not found".
+    "C_Cpp.intelliSenseEngine": "disabled",
+
+    // clangd replaces it. It reads compile_commands.json, which CMake writes to
+    // stm32/build (the clang configuration) thanks to CMAKE_EXPORT_COMPILE_COMMANDS,
+    // and takes --target=thumbv7m-none-eabi, --sysroot and the -isystem paths from
+    // there. clangd finds build/ on its own: the sources live in stm32/src and the
+    // build tree in stm32/build.
+    "clangd.arguments": [
+        // clangd must not insert #include directives automatically; headers are
+        // added by hand so that every dependency is visible in the diff.
+        "--header-insertion=never",
+        // Lets clangd ask the driver for its built-in cross-target paths. This is
+        // a safety net in case the -isystem entries in the compilation database
+        // are not enough. The path must match the compiler named in
+        // compile_commands.json.
+        "--query-driver=/usr/bin/clang++-21"
+    ]
+}
