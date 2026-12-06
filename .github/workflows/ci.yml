@@ -47,7 +47,7 @@ jobs:
             build-dir: stm32/build-gcc
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # CMSIS lives in third_party/ as submodules. CMake can initialise them
           # itself, but doing it here keeps the configure step offline.
@@ -64,7 +64,7 @@ jobs:
           sudo mkdir -p /etc/apt/keyrings
           curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key |
             sudo gpg --dearmor --yes -o /etc/apt/keyrings/llvm.gpg
-          echo "deb [signed-by=/etc/apt/keyrings/llvm.gpg] http://apt.llvm.org/${{VERSION_CODENAME}}/ llvm-toolchain-${{VERSION_CODENAME}}-21 main" |
+          echo "deb [signed-by=/etc/apt/keyrings/llvm.gpg] http://apt.llvm.org/${VERSION_CODENAME}/ llvm-toolchain-${VERSION_CODENAME}-21 main" |
             sudo tee /etc/apt/sources.list.d/llvm.list > /dev/null
           sudo apt-get update -q
           sudo apt-get install -y --no-install-recommends clang-21
@@ -72,7 +72,7 @@ jobs:
 
       - name: Cache Arm GNU Toolchain
         id: arm
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.arm-toolchain
           key: arm-gnu-toolchain-${{ env.ARM_TOOLCHAIN_VERSION }}-linux-x64
@@ -111,7 +111,7 @@ jobs:
         run: cmake --build --preset ${{ matrix.preset }} --target size
 
       - name: Upload firmware
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: firmware-${{ matrix.name }}
           if-no-files-found: error
@@ -126,7 +126,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # The style file is stm32/.clang-format and it is applied by clang-format 21
       # locally, so CI pins the same major version: a different formatter would
@@ -156,13 +156,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
       - name: Cache Arm GNU Toolchain
         id: arm
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.arm-toolchain
           key: arm-gnu-toolchain-${{ env.ARM_TOOLCHAIN_VERSION }}-linux-x64
