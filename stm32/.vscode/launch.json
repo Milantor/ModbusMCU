@@ -14,7 +14,9 @@
             // shipped by PlatformIO does not have it at all.
             "servertype": "openocd",
             "serverpath": "/usr/bin/openocd",
-            "gdbPath": "${env:HOME}/opt/arm-gnu-toolchain-15.3.rel2-x86_64-arm-none-eabi/bin/arm-none-eabi-gdb",
+            // Resolved from ARM_TOOLCHAIN_ROOT, the same variable the build reads,
+            // so neither a version nor an install path is pinned in this file.
+            "gdbPath": "${env:ARM_TOOLCHAIN_ROOT}/bin/arm-none-eabi-gdb",
 
             // One file instead of two: the CPUTAPID override for the clone
             // (0x2ba01477) plus interface and target. The flash target uses it too.

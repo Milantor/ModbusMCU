@@ -68,18 +68,25 @@ CMSIS    адреса регистров, стартовый код
 
 ## Сборка
 
-Нужны: CMake ≥ 3.25, ninja, Arm GNU Toolchain (AArch32 bare-metal target) и openocd
-со драйвером `st-link`. Пакеты PlatformIO больше не используются.
+Нужны: CMake ≥ 3.25, ninja, clang 21 (основная конфигурация), Arm GNU Toolchain
+(AArch32 bare-metal target) и openocd со драйвером `st-link`. Запасная конфигурация
+`stm32-gcc` собирает тем же Arm-тулчейном и от clang не зависит. Пакеты PlatformIO
+больше не используются.
 
 ```bash
 # пакеты дистрибутива
-apt install ninja-build openocd
+apt install ninja-build openocd clang-21
+apt install clang-format-21 clang-tidy-21   # проверки стиля и статического анализа
 
 # Arm GNU Toolchain: скачать с developer.arm.com, распаковать в ~/opt,
 # затем добавить bin/ в PATH (или задавать ARM_TOOLCHAIN_ROOT при конфигурировании)
 export ARM_TOOLCHAIN_ROOT=$HOME/opt/arm-gnu-toolchain-15.3.rel2-x86_64-arm-none-eabi
 export PATH=$ARM_TOOLCHAIN_ROOT/bin:$PATH
 ```
+
+`ARM_TOOLCHAIN_ROOT` нужен не только сборке: из него же `launch.json` берёт путь к gdb.
+Путь к самому clang по умолчанию `/usr/bin/clang-21`; другой задаётся при
+конфигурировании через `-DCLANG=/path/to/clang-21 -DCLANGXX=/path/to/clang++-21`.
 
 Сабмодули CMSIS (`third_party/cmsis`, `third_party/cmsis_device_f1`) подтягивает сам CMake
 при первом конфигурировании; вручную нужно только `git clone --recursive` или
@@ -94,7 +101,8 @@ cmake --build --preset stm32-clang
 cmake --preset stm32-gcc            # запасная: GCC 15, тот же C++23
 cmake --build --preset stm32-gcc
 
-cmake --build build --target size   # карта и размеры секций
+cmake --build build --target size       # карта и размеры секций, clang-сборка
+cmake --build build-gcc --target size   # то же для gcc-сборки
 ```
 
 Результат — `stm32/build/firmware.elf`, `firmware.bin`, `firmware.map`. Рядом генерируется
@@ -120,8 +128,9 @@ cmake --build --preset flash        # или flash-gcc для gcc-сборки
 - ST-Link из комплекта — клон; если прошивка не проходит, помогает зажать `NRST`, запустить
   `flash` и отпустить;
 - `bluepill_f103c8` объявляет 64 KB флеша, у многих клонов реально 128 KB;
-- стиль и статический анализ проверяются машиной: `stm32/.clang-format` и `stm32/.clang-tidy`
-  (`clang-tidy -p stm32/build src/...`).
+- стиль и статический анализ проверяются машиной: `stm32/.clang-format` и `stm32/.clang-tidy`.
+  Из каталога `stm32/`: `clang-tidy -p build src/drv/f1/gpio.cpp`; из корня репозитория —
+  `clang-tidy -p stm32/build stm32/src/drv/f1/gpio.cpp`.
 
 ## Подключение
 

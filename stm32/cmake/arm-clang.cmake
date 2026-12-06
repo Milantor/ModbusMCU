@@ -14,6 +14,22 @@
 
 include("${CMAKE_CURRENT_LIST_DIR}/arm-toolchain.cmake")
 
+# Every path below is embedded into a CMAKE_*_FLAGS_INIT string, and ninja passes
+# that string to the shell as a single command line: arguments are split on
+# whitespace. A toolchain installed under a path with a space cannot be expressed
+# this way, so the configure step stops with an explanation instead of the build
+# dying later on a truncated "--sysroot=/home/my" argument.
+foreach(_arm_path_var IN ITEMS ARM_SYSROOT ARM_CXX_INCLUDE ARM_NEWLIB_DIR
+                               ARM_LIBGCC_DIR ARM_LD)
+    if("${${_arm_path_var}}" MATCHES "[ ;]")
+        message(FATAL_ERROR
+            "${_arm_path_var} contains a space or a semicolon: "
+            "'${${_arm_path_var}}'. Toolchain paths travel through "
+            "CMAKE_*_FLAGS_INIT, which the shell splits on whitespace. Install "
+            "the Arm GNU Toolchain into a path without spaces and configure again.")
+    endif()
+endforeach()
+
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR arm)
 
