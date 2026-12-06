@@ -5,18 +5,14 @@
             "label": "cmake: configure (clang)",
             "type": "shell",
             "command": "cmake",
-            "args": [
-                "-S", ".", "-B", "build", "-G", "Ninja",
-                "-DCMAKE_MAKE_PROGRAM=${env:HOME}/.platformio/packages/tool-ninja/ninja",
-                "-DCMAKE_TOOLCHAIN_FILE=${workspaceFolder}/cmake/arm-clang.cmake"
-            ],
+            "args": ["--preset", "stm32-clang"],
             "problemMatcher": []
         },
         {
             "label": "cmake: build (clang)",
             "type": "shell",
             "command": "cmake",
-            "args": ["--build", "build"],
+            "args": ["--build", "--preset", "stm32-clang"],
             "dependsOn": "cmake: configure (clang)",
             "group": { "kind": "build", "isDefault": true },
             "problemMatcher": ["$gcc"]
@@ -25,20 +21,23 @@
             "label": "cmake: configure (gcc)",
             "type": "shell",
             "command": "cmake",
-            "args": [
-                "-S", ".", "-B", "build-gcc", "-G", "Ninja",
-                "-DCMAKE_MAKE_PROGRAM=${env:HOME}/.platformio/packages/tool-ninja/ninja",
-                "-DCMAKE_TOOLCHAIN_FILE=${workspaceFolder}/cmake/arm-gcc.cmake"
-            ],
+            "args": ["--preset", "stm32-gcc"],
             "problemMatcher": []
         },
         {
             "label": "cmake: build (gcc)",
             "type": "shell",
             "command": "cmake",
-            "args": ["--build", "build-gcc"],
+            "args": ["--build", "--preset", "stm32-gcc"],
             "dependsOn": "cmake: configure (gcc)",
             "problemMatcher": ["$gcc"]
+        },
+        {
+            "label": "flash (clang)",
+            "type": "shell",
+            "command": "cmake",
+            "args": ["--build", "--preset", "flash"],
+            "problemMatcher": []
         }
     ]
 }

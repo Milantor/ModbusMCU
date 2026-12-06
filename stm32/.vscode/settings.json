@@ -1,8 +1,8 @@
 {
-    // The Microsoft IntelliSense engine is disabled on purpose: it builds
-    // includePath from platformio.ini and does not see the newlib and libstdc++
-    // paths that the compiler receives through -isystem in the CMake toolchain
-    // file. The result is false errors such as "std::uint32_t not found".
+    // The Microsoft IntelliSense engine is disabled on purpose: it cannot be
+    // pointed at a cross compiler's system headers, so newlib and libstdc++ are
+    // invisible to it and it reports false errors such as "std::uint32_t not
+    // found". clangd below reads the real flags from compile_commands.json.
     "C_Cpp.intelliSenseEngine": "disabled",
 
     // clangd replaces it. It reads compile_commands.json, which CMake writes to

@@ -1,0 +1,34 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+
+    "configurePresets": [
+        {
+            "name": "stm32-clang",
+            "displayName": "STM32F103 / clang 21 (primary)",
+            "generator": "Ninja",
+            "binaryDir": "build",
+            "toolchainFile": "${sourceDir}/cmake/arm-clang.cmake",
+            "cacheVariables": {
+                "ARM_TOOLCHAIN_ROOT": "$penv{ARM_TOOLCHAIN_ROOT}"
+            }
+        },
+        {
+            "name": "stm32-gcc",
+            "displayName": "STM32F103 / GCC (fallback)",
+            "generator": "Ninja",
+            "binaryDir": "build-gcc",
+            "toolchainFile": "${sourceDir}/cmake/arm-gcc.cmake",
+            "cacheVariables": {
+                "ARM_TOOLCHAIN_ROOT": "$penv{ARM_TOOLCHAIN_ROOT}"
+            }
+        }
+    ],
+
+    "buildPresets": [
+        { "name": "stm32-clang", "configurePreset": "stm32-clang" },
+        { "name": "stm32-gcc", "configurePreset": "stm32-gcc" },
+        { "name": "flash", "configurePreset": "stm32-clang", "targets": ["flash"] },
+        { "name": "flash-gcc", "configurePreset": "stm32-gcc", "targets": ["flash"] }
+    ]
+}

@@ -1,0 +1,6 @@
+[submodule "third_party/cmsis"]
+	path = third_party/cmsis
+	url = https://github.com/ARM-software/CMSIS_6.git
+[submodule "third_party/cmsis_device_f1"]
+	path = third_party/cmsis_device_f1
+	url = https://github.com/STMicroelectronics/cmsis_device_f1.git
