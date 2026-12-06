@@ -1,8 +1,9 @@
-# CMake toolchain file: GCC 9.2.1 producing Cortex-M3 code for STM32F103C8T6.
+# CMake toolchain file: GCC producing Cortex-M3 code for STM32F103C8T6.
 #
 # Usage:
 #   cmake -S stm32 -B stm32/build-gcc -G Ninja \
-#         -DCMAKE_TOOLCHAIN_FILE=stm32/cmake/arm-gcc.cmake
+#         -DCMAKE_TOOLCHAIN_FILE=stm32/cmake/arm-gcc.cmake \
+#         [-DARM_TOOLCHAIN_ROOT=$HOME/opt/arm-gnu-toolchain-<ver>-x86_64-arm-none-eabi]
 #
 # This is the fallback configuration. It exists so that a broken clang build can
 # be told apart from a broken board: if the GCC build also fails to blink, the
@@ -11,27 +12,24 @@
 # Unlike clang, this toolchain links its own crt objects, so the _init/_fini
 # stubs in src/arch/runtime.cpp are excluded from the GCC build (CMakeLists.txt).
 
-include("${CMAKE_CURRENT_LIST_DIR}/pio-packages.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/arm-toolchain.cmake")
 
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR arm)
 
-set(CMAKE_C_COMPILER   "${PIO_GCC9_BIN}/arm-none-eabi-gcc")
-set(CMAKE_CXX_COMPILER "${PIO_GCC9_BIN}/arm-none-eabi-g++")
-set(CMAKE_ASM_COMPILER "${PIO_GCC9_BIN}/arm-none-eabi-gcc")
+set(CMAKE_C_COMPILER   "${ARM_GCC}")
+set(CMAKE_CXX_COMPILER "${ARM_GXX}")
+set(CMAKE_ASM_COMPILER "${ARM_GCC}")
 
-set(CMAKE_AR      "${PIO_GCC9_BIN}/arm-none-eabi-ar"      CACHE FILEPATH "")
-set(CMAKE_OBJCOPY "${PIO_GCC9_BIN}/arm-none-eabi-objcopy" CACHE FILEPATH "")
-set(CMAKE_SIZE    "${PIO_GCC9_BIN}/arm-none-eabi-size"    CACHE FILEPATH "")
+set(CMAKE_AR      "${ARM_AR}"      CACHE FILEPATH "")
+set(CMAKE_OBJCOPY "${ARM_OBJCOPY}" CACHE FILEPATH "")
+set(CMAKE_SIZE    "${ARM_SIZE}"    CACHE FILEPATH "")
 
-# GCC 9.2.1 has no -std=c++20/-std=c++23; the spelling is gnu++2a. Extensions
-# stay on because that is the only way to get this mode from the standard
-# variable, and C++20 support in GCC 9 is partial: concepts and <span> are not
-# there, inline variables and nested namespaces are.
-set(CMAKE_CXX_STANDARD 20)
+# Same language level as the clang configuration where the compiler supports it.
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS ON)
-set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
 set(ARM_ARCH "-mcpu=cortex-m3 -mthumb")

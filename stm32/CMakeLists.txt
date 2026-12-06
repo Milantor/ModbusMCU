@@ -1,25 +1,54 @@
 cmake_minimum_required(VERSION 3.20)
 
+# The repository root is one level up: the firmware is the stm32/ subproject,
+# while the CMSIS submodules live in third_party/ at the top of the tree.
+get_filename_component(PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+
+# CMSIS comes from git submodules: third_party/cmsis (Arm CMSIS Core) and
+# third_party/cmsis_device_f1 (ST device headers, system file, startup code).
+# A fresh clone leaves both directories empty, so the initialisation happens
+# here: one command less to remember, and a failed download stops the configure
+# with a single message instead of a wall of "core_cm3.h: No such file".
+find_package(Git QUIET)
+foreach(_submodule IN ITEMS third_party/cmsis third_party/cmsis_device_f1)
+    if(NOT EXISTS "${PROJECT_ROOT}/${_submodule}/.git")
+        if(NOT Git_FOUND)
+            message(FATAL_ERROR
+                "Submodule ${_submodule} is not initialised and git was not found. "
+                "Clone with --recursive or run "
+                "'git submodule update --init --recursive' manually.")
+        endif()
+        message(STATUS "Initialising submodule ${_submodule}")
+        execute_process(
+            COMMAND "${GIT_EXECUTABLE}" submodule update --init --recursive "${_submodule}"
+            WORKING_DIRECTORY "${PROJECT_ROOT}"
+            RESULT_VARIABLE _submodule_result)
+        if(NOT _submodule_result EQUAL 0)
+            message(FATAL_ERROR "git submodule update failed for ${_submodule}")
+        endif()
+    endif()
+endforeach()
+
+set(CMSIS_CORE      "${PROJECT_ROOT}/third_party/cmsis/CMSIS/Core/Include")
+set(CMSIS_DEVICE    "${PROJECT_ROOT}/third_party/cmsis_device_f1/Include")
+set(CMSIS_TEMPLATES "${PROJECT_ROOT}/third_party/cmsis_device_f1/Source/Templates")
+set(LDSCRIPT        "${CMAKE_CURRENT_SOURCE_DIR}/ld/STM32F103C8TX.ld")
+
 # Firmware for STM32F103C8T6 (Blue Pill), bare metal, no HAL.
 #
-# Configure with one of the toolchain files in cmake/. The toolchain path must be
-# absolute: relative paths are resolved against the build directory, not the
-# source directory. Ninja is not on PATH, it comes from the PlatformIO package.
-#   cmake -S stm32 -B stm32/build -G Ninja \
-#         -DCMAKE_MAKE_PROGRAM=$HOME/.platformio/packages/tool-ninja/ninja \
-#         -DCMAKE_TOOLCHAIN_FILE=$PWD/stm32/cmake/arm-clang.cmake
-#   cmake -S stm32 -B stm32/build-gcc -G Ninja \
-#         -DCMAKE_MAKE_PROGRAM=$HOME/.platformio/packages/tool-ninja/ninja \
-#         -DCMAKE_TOOLCHAIN_FILE=$PWD/stm32/cmake/arm-gcc.cmake
-# Build:
-#   cmake --build stm32/build
+# Configure and build through the presets in CMakePresets.json:
+#   cd stm32
+#   cmake --preset stm32-clang && cmake --build --preset stm32-clang
+#   cmake --preset stm32-gcc   && cmake --build --preset stm32-gcc
+# Flash:
+#   cmake --build --preset flash
+# When a toolchain file is passed by hand, its path must be absolute: relative
+# paths are resolved against the build directory, not the source directory.
 # Output: firmware.elf, firmware.bin and firmware.map in the build directory.
 # Flash (needs OpenOCD with the st-link driver and an ST-Link attached):
 #   cmake --build stm32/build --target flash
 
 project(stm32_bluepill LANGUAGES C CXX ASM)
-
-include("${CMAKE_CURRENT_LIST_DIR}/cmake/pio-packages.cmake")
 
 # compile_commands.json in the build directory: clangd reads the build flags and
 # stops guessing includes and the target triple.
@@ -33,8 +62,8 @@ set(FIRMWARE_SOURCES
     src/main.cpp
     src/arch/delay.cpp
     src/drv/f1/gpio.cpp
-    "${PIO_CMSIS_TEMPLATES}/system_stm32f1xx.c"
-    "${PIO_CMSIS_TEMPLATES}/gcc/startup_stm32f103xb.S"
+    "${CMSIS_TEMPLATES}/system_stm32f1xx.c"
+    "${CMSIS_TEMPLATES}/gcc/startup_stm32f103xb.s"
 )
 
 # clang links with -nostdlib, so _init and _fini must come from the project
@@ -50,20 +79,30 @@ target_compile_definitions(firmware PRIVATE STM32F103xB)
 
 target_include_directories(firmware PRIVATE
     src
-    "${PIO_CMSIS_CORE}"
-    "${PIO_CMSIS_DEVICE}"
+    "${CMSIS_CORE}"
+    "${CMSIS_DEVICE}"
 )
 
+# Language-guarded on purpose: the startup file is assembly. C flags such as
+# -ffunction-sections or -fshort-enums mean nothing there, and clang reports them
+# as unused command line arguments; with -Werror that aborts the build. The
+# assembler gets its own line instead, so -Werror stays unconditional for C/C++.
 target_compile_options(firmware PRIVATE
-    -Wall -Wextra -Werror
-    -Os                      # 64 KB of flash: size, not speed, is the constraint
-    -ffunction-sections
-    -fdata-sections
+    $<$<COMPILE_LANGUAGE:C,CXX>:-Wall>
+    $<$<COMPILE_LANGUAGE:C,CXX>:-Wextra>
+    $<$<COMPILE_LANGUAGE:C,CXX>:-Werror>
+    $<$<COMPILE_LANGUAGE:C,CXX>:-Os>  # 64 KB of flash: size, not speed, is the constraint
+    $<$<COMPILE_LANGUAGE:C,CXX>:-ffunction-sections>
+    $<$<COMPILE_LANGUAGE:C,CXX>:-fdata-sections>
     # Debug information for the ST-Link session. It stays in the .elf and never
-    # reaches the .bin, so flash usage does not change. DWARF 4 is requested on
-    # purpose: gdb 9.2.1 from the toolchain package cannot read DWARF 5, which is
-    # what clang 21 emits by default.
-    -g -gdwarf-4
+    # reaches the .bin, so flash usage does not change. DWARF 5 is fine here: gdb
+    # 16 from the Arm toolchain reads it, and the DWARF 4 override that the
+    # PlatformIO toolchain needed is gone with it.
+    $<$<COMPILE_LANGUAGE:C,CXX>:-g>
+    # The dependency-file flags CMake passes to the driver are not consumed by the
+    # integrated assembler. Silencing them here is narrower than dropping -Werror.
+    $<$<COMPILE_LANGUAGE:ASM>:-Wno-unused-command-line-argument>
+    $<$<COMPILE_LANGUAGE:ASM>:-g>
 )
 
 # C++-only flags. build_flags-style lists would send them to the C compiler too,
@@ -77,8 +116,16 @@ target_compile_options(firmware PRIVATE
 )
 
 target_link_options(firmware PRIVATE
-    -T${PIO_LDSCRIPT}
+    -T${LDSCRIPT}
     -Wl,--gc-sections
+    # newlib ships objects without a .note.GNU-stack section; binutils 2.4x warns
+    # about the implied executable stack. There is no stack execution on Cortex-M,
+    # so state it explicitly instead of silencing the warning.
+    -Wl,-z,noexecstack
+    # binutils 2.4x warns about a LOAD segment with RWX permissions. The image is
+    # executed from flash and nothing is ever written there at run time, so the
+    # warning has no meaning for this target.
+    -Wl,--no-warn-rwx-segments
     -Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/firmware.map
 )
 
