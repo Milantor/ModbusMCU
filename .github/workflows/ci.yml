@@ -53,6 +53,23 @@ jobs:
           # itself, but doing it here keeps the configure step offline.
           submodules: recursive
 
+      # The clang configuration calls clang-21 and clang++-21; the runner image
+      # has neither. apt.llvm.org is the same source the format and tidy jobs
+      # use, so every job compiles and checks with the same major version.
+      - name: Install clang 21
+        if: matrix.name == 'clang'
+        run: |
+          set -euo pipefail
+          . /etc/os-release
+          sudo mkdir -p /etc/apt/keyrings
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key |
+            sudo gpg --dearmor --yes -o /etc/apt/keyrings/llvm.gpg
+          echo "deb [signed-by=/etc/apt/keyrings/llvm.gpg] http://apt.llvm.org/${{VERSION_CODENAME}}/ llvm-toolchain-${{VERSION_CODENAME}}-21 main" |
+            sudo tee /etc/apt/sources.list.d/llvm.list > /dev/null
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends clang-21
+          clang-21 --version | head -1
+
       - name: Cache Arm GNU Toolchain
         id: arm
         uses: actions/cache@v4
