@@ -54,7 +54,7 @@ CMSIS    адреса регистров, стартовый код
   - [x] 0.1 STM32, bare-metal: PB12 мигает 0.5/0.5, прошивка через цель `flash`
   - [ ] 0.2 ESP32, ESP-IDF напрямую (не через PlatformIO)
   - [x] 0.3 Уход от PlatformIO: тулчейн из официального tarball ARM, CMSIS сабмодулями, свой линкерный скрипт, `CMakePresets.json`
-  - [~] 0.4 CI в GitHub Actions: сборка обеих конфигураций, `clang-format` и `clang-tidy` как гейты
+  - [x] 0.4 CI в GitHub Actions: сборка обеих конфигураций, `clang-format` и `clang-tidy` как гейты (проверен намеренной поломкой)
 - [ ] **1. Связь ESP32 (master) ↔ STM32 (slave): RS-485, Modbus RTU**
   - [ ] 1.1 RS-485 PHY: `USART1` + `DE` на GPIO, снятие `DE` по флагу `TC`
   - [ ] 1.2 Приём на прерываниях, кольцевой буфер, таймер `t3.5`
