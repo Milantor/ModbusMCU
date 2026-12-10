@@ -1,0 +1,26 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+
+    "configurePresets": [
+        {
+            "name": "esp32",
+            "displayName": "ESP32 WROOM-32 / ESP-IDF 5.5 LTS",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build",
+            "cacheVariables": {
+                "IDF_TARGET": "esp32"
+            }
+        }
+    ],
+
+    "buildPresets": [
+        {
+            "name": "esp32",
+            "configurePreset": "esp32",
+            "environment": {
+                "PATH": "${sourceDir}/.tools/bin:$penv{PATH}"
+            }
+        }
+    ]
+}

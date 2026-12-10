@@ -1,0 +1,24 @@
+# Defaults for the ESP32 WROOM-32 devkit. The file is a starting point only:
+# the real configuration lands in sdkconfig, which is generated on the first
+# build and stays out of git.
+CONFIG_IDF_TARGET="esp32"
+
+# Keep console...
+CONFIG...
+
+Suggested edit:
+CONFIG_IDF_TARGET="esp32"
+
+# The devkit carries...
+...
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="4MB"
+
+# Keep console...
+...
+
+Need apply suggested edit. Does it remove original top comments? SUGGESTED EDIT does not include original top comments. Instruction: Apply SUGGESTED EDIT to ORIGINAL CODE. Leave existing comments in place unless changes require modifying them. Preserve unchanged code exactly as-is. The suggested edit appears to replace from beginning? It omits original top comments, but those are not modified by edit. We should keep original top comments? Need interpret. SUGGESTED EDIT begins with CONFIG_IDF_TARGET, no top comments. Applying edit likely insert flash size lines after CONFIG_IDF_TARGET and keep all existing comments. But suggested edit also shows no initial comments. The instruction "Leave existing comments in place unless changes require modifying them" means keep original top comments. So final should include original 3 comment lines then CONFIG_IDF_TARGET, then new comment and flags, then console comment and config. Need ensure exact.
+
+Output only code no markdown? They requested output code. We can provide fenced? "Output ONLY code" likely no fences. final with code. Need not explain.
+Need consider blank lines. Original has blank line after first comments before CONFIG? Yes:
+

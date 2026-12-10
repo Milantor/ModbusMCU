@@ -28,9 +28,9 @@
 
 | | |
 | --- | --- |
-| Работает | сборка прошивки STM32 через CMake + Ninja двумя тулчейнами (clang 21 и GCC 15), без PlatformIO: компилятор — официальный Arm GNU Toolchain, CMSIS — git-сабмодули, линкерный скрипт свой; драйвер GPIO через регистры; задержка на SysTick без прерываний; прошивка целью `flash` через openocd + ST-Link; PB12 мигает 0.5/0.5 |
-| В работе | CI в GitHub Actions (сборка, стиль, статический анализ); ESP32 на ESP-IDF, затем RS-485 и Modbus RTU |
-| Не начато | обмен по RS-485, карта регистров Modbus, кнопки, приводы, MQTT, OTA |
+| Работает | сборка прошивки STM32 через CMake + Ninja двумя тулчейнами (clang 21 и GCC 15), без PlatformIO: компилятор — официальный Arm GNU Toolchain, CMSIS — git-сабмодули, линкерный скрипт свой; драйвер GPIO через регистры; задержка на SysTick без прерываний; прошивка целью `flash` через openocd + ST-Link; PB12 мигает 0.5/0.5. ESP32 на ESP-IDF v5.5.6: сборка пресетом `esp32`, прошивка целью `flash` через esptool, GPIO4 мигает 0.5/0.5 |
+| В работе | RS-485 и Modbus RTU: шаг 1.1 — PHY (`USART1` + `DE` на GPIO, снятие `DE` по `TC`) |
+| Не начато | карта регистров Modbus, кнопки, приводы, MQTT, OTA |
 
 ## Архитектура
 
@@ -52,7 +52,7 @@ CMSIS    адреса регистров, стартовый код
 
 - [x] **0. Проверка плат и сборки**
   - [x] 0.1 STM32, bare-metal: PB12 мигает 0.5/0.5, прошивка через цель `flash`
-  - [ ] 0.2 ESP32, ESP-IDF напрямую (не через PlatformIO)
+  - [x] 0.2 ESP32, ESP-IDF v5.5.6 напрямую (не через PlatformIO): сборка пресетом, прошивка целью `flash`, GPIO4 мигает 0.5/0.5
   - [x] 0.3 Уход от PlatformIO: тулчейн из официального tarball ARM, CMSIS сабмодулями, свой линкерный скрипт, `CMakePresets.json`
   - [x] 0.4 CI в GitHub Actions: сборка обеих конфигураций, `clang-format` и `clang-tidy` как гейты (проверен намеренной поломкой)
 - [ ] **1. Связь ESP32 (master) ↔ STM32 (slave): RS-485, Modbus RTU**
@@ -116,6 +116,24 @@ cmake --build build-gcc --target size   # то же для gcc-сборки
 cmake --build --preset flash        # или flash-gcc для gcc-сборки
 ```
 
+ESP32 (нужен USB-UART; модуль появляется как `/dev/ttyUSB0`):
+
+```bash
+cd esp32
+export ESPPORT=/dev/ttyUSB0
+cmake --preset esp32                             # первый запуск скачивает ESP-IDF и тулчейны
+cmake --build --preset esp32                     # сборка
+cmake --build --preset esp32 --target flash      # прошивка
+cmake --build --preset esp32 --target monitor    # лог, выход — Ctrl+]
+```
+
+Ставить ESP-IDF руками не нужно: клон `third_party/esp-idf`, `install.sh esp32` и экспорт
+окружения делает configure-шаг (`esp32/cmake/idf-bootstrap.cmake`). Первый конфиг качает
+~4.3 ГБ и занимает несколько минут, дальше всё из кеша. Порт и скорость прошивки задаются
+**переменными окружения** `ESPPORT` и `ESPBAUD`; `-DESPPORT=...` не работает, потому что
+esptool запускается из `cmake -P`-скрипта в момент прошивки и кеша не видит. Запасной
+путь — `. ../third_party/esp-idf/export.sh && idf.py -p /dev/ttyUSB0 flash monitor`.
+
 Особенности окружения, о которые легко споткнуться:
 
 - компилятор ищется в `PATH`; `ARM_TOOLCHAIN_ROOT` нужен, только если его там нет.
@@ -132,7 +150,14 @@ cmake --build --preset flash        # или flash-gcc для gcc-сборки
 - `bluepill_f103c8` объявляет 64 KB флеша, у многих клонов реально 128 KB;
 - стиль и статический анализ проверяются машиной: `stm32/.clang-format` и `stm32/.clang-tidy`.
   Из каталога `stm32/`: `clang-tidy -p build src/drv/f1/gpio.cpp`; из корня репозитория —
-  `clang-tidy -p stm32/build stm32/src/drv/f1/gpio.cpp`.
+  `clang-tidy -p stm32/build stm32/src/drv/f1/gpio.cpp`;
+- ESP32: `esp32/sdkconfig` генерируется и в git не входит. Если правишь
+  `esp32/sdkconfig.defaults`, старый `sdkconfig` надо удалить — Kconfig к существующему
+  файлу дефолты не применяет, и правка молча не доезжает;
+- ESP32: флеш на модуле 4 МБ, а дефолт IDF — 2 МБ. В `sdkconfig.defaults` стоит
+  `CONFIG_ESPTOOLPY_FLASHSIZE_4MB`, без него верхние два мегабайта недоступны партициям;
+- ESP32: штатный светодиод девкита сидит на `GPIO2`, поэтому `GPIO4` мигает только с
+  внешним светодиодом (пин → 220–330 Ом → светодиод → GND).
 
 ## Подключение
 

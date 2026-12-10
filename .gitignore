@@ -5,3 +5,11 @@ stm32/build-gcc/
 # clangd cache
 .cache/
 stm32/.cache/
+
+# ESP32. The IDF checkout is fetched by esp32/cmake/idf-bootstrap.cmake, so it is
+# a build input rather than part of the tree; sdkconfig is generated per board.
+esp32/build/
+esp32/.tools/
+esp32/sdkconfig
+esp32/sdkconfig.old
+third_party/esp-idf/
