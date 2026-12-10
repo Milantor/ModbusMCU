@@ -27,7 +27,7 @@ namespace {
  */
 inline GPIO_TypeDef* regs(Port port) {
     switch (port) {
-        case Port::a: return GPIOA;
+      case Port::a: return GPIOA;
         case Port::b: return GPIOB;
         case Port::c: return GPIOC;
         case Port::d: return GPIOD;
