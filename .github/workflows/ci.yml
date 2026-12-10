@@ -1,0 +1,215 @@
+name: CI
+
+# Continuous integration for the firmware tree. Every pull request into master is
+# built from scratch in both toolchain configurations, formatting is enforced and
+# static analysis must stay silent. Nothing here reads the developer machine
+# (~/opt, ~/.platformio are absent on a runner): the Arm GNU Toolchain is fetched
+# and cached by the workflow itself, and the clang side uses the runner's clang
+# only for arm-none-eabi-gcc's sysroot and libraries.
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A second push to the same branch makes the first run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The only place where the toolchain version is named. stm32/cmake/arm-toolchain.cmake
+  # derives sysroot, newlib, libgcc and the libstdc++ header directory from the
+  # compiler itself, so bumping this line is enough to move CI to another release.
+  # Note: the project is developed against 15.3.rel2, whose tarball is not publicly
+  # reachable any more; 15.2.rel1 is the closest release with a stable download URL.
+  ARM_TOOLCHAIN_VERSION: 15.2.rel1
+
+jobs:
+  build:
+    name: build (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      # One failing compiler must not hide the other one's result.
+      fail-fast: false
+      matrix:
+        include:
+          - name: clang
+            preset: stm32-clang
+            build-dir: stm32/build
+          - name: gcc
+            preset: stm32-gcc
+            build-dir: stm32/build-gcc
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # CMSIS lives in third_party/ as submodules. CMake can initialise them
+          # itself, but doing it here keeps the configure step offline.
+          submodules: recursive
+
+      # The clang configuration calls clang-21 and clang++-21; the runner image
+      # has neither. apt.llvm.org is the same source the format and tidy jobs
+      # use, so every job compiles and checks with the same major version.
+      - name: Install clang 21
+        if: matrix.name == 'clang'
+        run: |
+          set -euo pipefail
+          . /etc/os-release
+          sudo mkdir -p /etc/apt/keyrings
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key |
+            sudo gpg --dearmor --yes -o /etc/apt/keyrings/llvm.gpg
+          echo "deb [signed-by=/etc/apt/keyrings/llvm.gpg] http://apt.llvm.org/${VERSION_CODENAME}/ llvm-toolchain-${VERSION_CODENAME}-21 main" |
+            sudo tee /etc/apt/sources.list.d/llvm.list > /dev/null
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends clang-21
+          clang-21 --version | head -1
+
+      - name: Cache Arm GNU Toolchain
+        id: arm
+        uses: actions/cache@v6
+        with:
+          path: ~/.arm-toolchain
+          key: arm-gnu-toolchain-${{ env.ARM_TOOLCHAIN_VERSION }}-linux-x64
+
+      - name: Install Arm GNU Toolchain
+        if: steps.arm.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          archive="arm-gnu-toolchain-${ARM_TOOLCHAIN_VERSION}-x86_64-arm-none-eabi.tar.xz"
+          url="https://developer.arm.com/-/media/Files/downloads/gnu/${ARM_TOOLCHAIN_VERSION}/binrel/${archive}"
+          mkdir -p "$HOME/.arm-toolchain"
+          curl -fSL --retry 3 --retry-delay 5 -o "/tmp/${archive}" "${url}"
+          tar -xJf "/tmp/${archive}" -C "$HOME/.arm-toolchain"
+
+      - name: Use Arm GNU Toolchain
+        run: |
+          set -euo pipefail
+          root="$HOME/.arm-toolchain/arm-gnu-toolchain-${ARM_TOOLCHAIN_VERSION}-x86_64-arm-none-eabi"
+          test -x "${root}/bin/arm-none-eabi-gcc"
+          echo "ARM_TOOLCHAIN_ROOT=${root}" >> "$GITHUB_ENV"
+          echo "${root}/bin" >> "$GITHUB_PATH"
+          "${root}/bin/arm-none-eabi-gcc" --version | head -1
+
+      # The CMake presets are the same ones used locally, so CI and the developer
+      # build cannot drift apart.
+      - name: Configure
+        working-directory: stm32
+        run: cmake --preset ${{ matrix.preset }}
+
+      - name: Build
+        working-directory: stm32
+        run: cmake --build --preset ${{ matrix.preset }}
+
+      - name: Firmware size
+        working-directory: stm32
+        run: cmake --build --preset ${{ matrix.preset }} --target size
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v7
+        with:
+          name: firmware-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            ${{ matrix.build-dir }}/firmware.elf
+            ${{ matrix.build-dir }}/firmware.bin
+            ${{ matrix.build-dir }}/firmware.map
+
+  format:
+    name: clang-format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The style file is stm32/.clang-format and it is applied by clang-format 21
+      # locally, so CI pins the same major version: a different formatter would
+      # report differences that do not exist on the development machine.
+      - name: Install clang-format 21
+        run: |
+          set -euo pipefail
+          . /etc/os-release
+          sudo mkdir -p /etc/apt/keyrings
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key |
+            sudo gpg --dearmor --yes -o /etc/apt/keyrings/llvm.gpg
+          echo "deb [signed-by=/etc/apt/keyrings/llvm.gpg] http://apt.llvm.org/${VERSION_CODENAME}/ llvm-toolchain-${VERSION_CODENAME}-21 main" |
+            sudo tee /etc/apt/sources.list.d/llvm.list > /dev/null
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends clang-format-21
+          clang-format-21 --version
+
+      - name: Check formatting
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(git ls-files 'stm32/src' | grep -E '\.(cpp|hpp)$')
+          clang-format-21 --dry-run --Werror "${files[@]}"
+
+  tidy:
+    name: clang-tidy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Cache Arm GNU Toolchain
+        id: arm
+        uses: actions/cache@v6
+        with:
+          path: ~/.arm-toolchain
+          key: arm-gnu-toolchain-${{ env.ARM_TOOLCHAIN_VERSION }}-linux-x64
+
+      - name: Install Arm GNU Toolchain
+        if: steps.arm.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          archive="arm-gnu-toolchain-${ARM_TOOLCHAIN_VERSION}-x86_64-arm-none-eabi.tar.xz"
+          url="https://developer.arm.com/-/media/Files/downloads/gnu/${ARM_TOOLCHAIN_VERSION}/binrel/${archive}"
+          mkdir -p "$HOME/.arm-toolchain"
+          curl -fSL --retry 3 --retry-delay 5 -o "/tmp/${archive}" "${url}"
+          tar -xJf "/tmp/${archive}" -C "$HOME/.arm-toolchain"
+
+      - name: Use Arm GNU Toolchain
+        run: |
+          set -euo pipefail
+          root="$HOME/.arm-toolchain/arm-gnu-toolchain-${ARM_TOOLCHAIN_VERSION}-x86_64-arm-none-eabi"
+          test -x "${root}/bin/arm-none-eabi-gcc"
+          echo "ARM_TOOLCHAIN_ROOT=${root}" >> "$GITHUB_ENV"
+          echo "${root}/bin" >> "$GITHUB_PATH"
+
+      - name: Install clang-tidy 21
+        run: |
+          set -euo pipefail
+          . /etc/os-release
+          sudo mkdir -p /etc/apt/keyrings
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key |
+            sudo gpg --dearmor --yes -o /etc/apt/keyrings/llvm.gpg
+          echo "deb [signed-by=/etc/apt/keyrings/llvm.gpg] http://apt.llvm.org/${VERSION_CODENAME}/ llvm-toolchain-${VERSION_CODENAME}-21 main" |
+            sudo tee /etc/apt/sources.list.d/llvm.list > /dev/null
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends clang-tidy-21
+          clang-tidy-21 --version | head -1
+
+      # clang-tidy consumes compile_commands.json, which the configure step writes
+      # (CMAKE_EXPORT_COMPILE_COMMANDS is ON). The Arm toolchain has to be present
+      # because the recorded command lines point at its headers.
+      - name: Configure
+        working-directory: stm32
+        run: cmake --preset stm32-clang
+
+      # Every diagnostic is an error here: the tree is clean today, and the job
+      # exists to keep it that way rather than to report a growing list.
+      - name: Analyze
+        working-directory: stm32
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(git ls-files 'src' | grep -E '\.cpp$')
+          clang-tidy-21 -p build --warnings-as-errors='*' "${files[@]}"

@@ -28,7 +28,7 @@
 | | |
 | --- | --- |
 | Работает | сборка прошивки STM32 через CMake + Ninja двумя тулчейнами (clang 21 и GCC 15), без PlatformIO: компилятор — официальный Arm GNU Toolchain, CMSIS — git-сабмодули, линкерный скрипт свой; драйвер GPIO через регистры; задержка на SysTick без прерываний; прошивка целью `flash` через openocd + ST-Link; PB12 мигает 0.5/0.5 |
-| В работе | ESP32 на ESP-IDF, затем RS-485 и Modbus RTU |
+| В работе | CI в GitHub Actions (сборка, стиль, статический анализ); ESP32 на ESP-IDF, затем RS-485 и Modbus RTU |
 | Не начато | обмен по RS-485, карта регистров Modbus, кнопки, приводы, MQTT, OTA |
 
 ## Архитектура
@@ -53,6 +53,7 @@ CMSIS    адреса регистров, стартовый код
   - [x] 0.1 STM32, bare-metal: PB12 мигает 0.5/0.5, прошивка через цель `flash`
   - [ ] 0.2 ESP32, ESP-IDF напрямую (не через PlatformIO)
   - [x] 0.3 Уход от PlatformIO: тулчейн из официального tarball ARM, CMSIS сабмодулями, свой линкерный скрипт, `CMakePresets.json`
+  - [~] 0.4 CI в GitHub Actions: сборка обеих конфигураций, `clang-format` и `clang-tidy` как гейты
 - [ ] **1. Связь ESP32 (master) ↔ STM32 (slave): RS-485, Modbus RTU**
   - [ ] 1.1 RS-485 PHY: `USART1` + `DE` на GPIO, снятие `DE` по флагу `TC`
   - [ ] 1.2 Приём на прерываниях, кольцевой буфер, таймер `t3.5`

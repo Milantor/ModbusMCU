@@ -33,8 +33,38 @@ endforeach()
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR arm)
 
-set(CLANG   "/usr/bin/clang-21"   CACHE FILEPATH "clang binary")
-set(CLANGXX "/usr/bin/clang++-21" CACHE FILEPATH "clang++ binary")
+# The compiler is a host binary: it is looked up on PATH like any other host
+# tool, and the ARM target comes from --target below. Debian and Ubuntu ship
+# versioned names only (clang-21, no plain clang), hence the order; a plain
+# `clang` is accepted only from version 21 on, since the code base is C++23 and
+# the flags further down are clang 21 flags. -DCLANG=... and -DCLANGXX=...
+# override the lookup for unusual installs.
+find_program(CLANG   NAMES clang-21 clang)
+find_program(CLANGXX NAMES clang++-21 clang++)
+
+if(NOT CLANG OR NOT CLANGXX)
+    message(FATAL_ERROR
+        "clang 21 was not found. Install it (apt install clang-21) or configure "
+        "with -DCLANG=/path/to/clang-21 -DCLANGXX=/path/to/clang++-21.")
+endif()
+
+execute_process(COMMAND "${CLANG}" -dumpversion
+                OUTPUT_VARIABLE _clang_version
+                OUTPUT_STRIP_TRAILING_WHITESPACE
+                ERROR_QUIET
+                RESULT_VARIABLE _clang_result)
+if(NOT _clang_result EQUAL 0)
+    message(FATAL_ERROR
+        "CLANG points at '${CLANG}', which is not a runnable clang. "
+        "Pass -DCLANG=/path/to/clang-21 explicitly.")
+endif()
+
+string(REGEX MATCH "^[0-9]+" _clang_major "${_clang_version}")
+if(NOT _clang_major OR _clang_major LESS 21)
+    message(FATAL_ERROR
+        "clang ${_clang_version} at '${CLANG}' is too old: 21 or newer is "
+        "required (C++23 and the assembler flags need it).")
+endif()
 
 set(CMAKE_C_COMPILER   "${CLANG}")
 set(CMAKE_CXX_COMPILER "${CLANGXX}")
