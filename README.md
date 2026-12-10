@@ -5,6 +5,7 @@
 [![stm32](https://img.shields.io/badge/STM32-F103C8T6-03234B?logo=stmicroelectronics&logoColor=white)](https://www.st.com/en/microcontrollers-microprocessors/stm32f103c8.html)
 [![esp32](https://img.shields.io/badge/ESP32-WROOM--32-E7352C?logo=espressif&logoColor=white)](https://www.espressif.com/en/products/socs/esp32)
 [![license](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![ci](https://github.com/Milantor/ModbusMCU/actions/workflows/ci.yml/badge.svg)](https://github.com/Milantor/ModbusMCU/actions/workflows/ci.yml)
 
 Устройство из двух плат, разделённое по ответственности: STM32 работает с железом, ESP32 — с сетью. Между собой общаются по витой паре: RS-485, протокол Modbus RTU, ESP32 — master, STM32 — slave.
 
