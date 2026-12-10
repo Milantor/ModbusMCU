@@ -130,6 +130,14 @@ jobs:
     # The image ships ESP-IDF (matching IDF_VERSION in esp32/cmake/idf-bootstrap.cmake)
     # together with the xtensa toolchain, so the bootstrap sees IDF_PATH already
     # set and downloads nothing.
+    #
+    # Actions starts the container with its own command and never runs the image
+    # entrypoint, so "export.sh" is not sourced for us: PATH holds neither cmake
+    # nor ninja, both of which this image installs as IDF tools under
+    # IDF_TOOLS_PATH rather than as distribution packages. The first "cmake" call
+    # then dies with exit code 127. Each step that calls cmake sources the script
+    # itself and asks for bash, since the default shell in a container job is sh
+    # and export.sh is bash-only.
     container:
       image: espressif/idf:v5.5.6
     steps:
@@ -140,11 +148,17 @@ jobs:
       # on which of the two entry points is used.
       - name: Configure
         working-directory: esp32
-        run: cmake --preset esp32
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          cmake --preset esp32
 
       - name: Build
         working-directory: esp32
-        run: cmake --build --preset esp32
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          cmake --build --preset esp32
 
       - name: Upload firmware
         uses: actions/upload-artifact@v7
